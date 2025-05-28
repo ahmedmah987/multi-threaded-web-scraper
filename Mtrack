@@ -1,0 +1,383 @@
+import React, { useState, useEffect } from 'react';
+import { PlusCircle, TrendingUp, TrendingDown, AlertTriangle, Target, Calendar, DollarSign, PieChart, BarChart3, Lightbulb, CreditCard, Wallet } from 'lucide-react';
+import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line } from 'recharts';
+
+const ExpenseTracker = () => {
+  const [expenses, setExpenses] = useState([]);
+  const [newExpense, setNewExpense] = useState({ amount: '', description: '', date: new Date().toISOString().split('T')[0] });
+  const [budget, setBudget] = useState({ monthly: 3000, categories: { food: 600, transport: 300, entertainment: 200, shopping: 400, utilities: 250, healthcare: 150, other: 100 } });
+  const [activeTab, setActiveTab] = useState('overview');
+
+  // AI-powered expense categorization
+  const categorizeExpense = (description) => {
+    const desc = description.toLowerCase();
+    
+    if (desc.includes('grocery') || desc.includes('restaurant') || desc.includes('food') || desc.includes('coffee') || desc.includes('meal') || desc.includes('pizza') || desc.includes('burger') || desc.includes('lunch') || desc.includes('dinner')) {
+      return 'food';
+    } else if (desc.includes('gas') || desc.includes('uber') || desc.includes('taxi') || desc.includes('bus') || desc.includes('train') || desc.includes('parking') || desc.includes('transport')) {
+      return 'transport';
+    } else if (desc.includes('movie') || desc.includes('game') || desc.includes('entertainment') || desc.includes('concert') || desc.includes('theater') || desc.includes('netflix') || desc.includes('spotify')) {
+      return 'entertainment';
+    } else if (desc.includes('clothes') || desc.includes('shopping') || desc.includes('amazon') || desc.includes('store') || desc.includes('mall') || desc.includes('purchase')) {
+      return 'shopping';
+    } else if (desc.includes('electric') || desc.includes('water') || desc.includes('internet') || desc.includes('phone') || desc.includes('utility') || desc.includes('bill')) {
+      return 'utilities';
+    } else if (desc.includes('doctor') || desc.includes('pharmacy') || desc.includes('hospital') || desc.includes('medical') || desc.includes('health') || desc.includes('medicine')) {
+      return 'healthcare';
+    } else {
+      return 'other';
+    }
+  };
+
+  const addExpense = () => {
+    if (newExpense.amount && newExpense.description) {
+      const expense = {
+        id: Date.now(),
+        amount: parseFloat(newExpense.amount),
+        description: newExpense.description,
+        date: newExpense.date,
+        category: categorizeExpense(newExpense.description)
+      };
+      setExpenses([...expenses, expense]);
+      setNewExpense({ amount: '', description: '', date: new Date().toISOString().split('T')[0] });
+    }
+  };
+
+  // Aggregate data by category
+  const getCategoryTotals = () => {
+    const totals = {};
+    expenses.forEach(expense => {
+      totals[expense.category] = (totals[expense.category] || 0) + expense.amount;
+    });
+    return totals;
+  };
+
+  // Get spending trends
+  const getMonthlyTrend = () => {
+    const monthlyData = {};
+    expenses.forEach(expense => {
+      const month = expense.date.substring(0, 7);
+      monthlyData[month] = (monthlyData[month] || 0) + expense.amount;
+    });
+    return Object.entries(monthlyData).map(([month, amount]) => ({ month, amount }));
+  };
+
+  // AI Financial Analysis
+  const getFinancialInsights = () => {
+    const categoryTotals = getCategoryTotals();
+    const totalSpent = Object.values(categoryTotals).reduce((sum, amount) => sum + amount, 0);
+    const insights = [];
+
+    // Budget analysis
+    if (totalSpent > budget.monthly) {
+      insights.push({
+        type: 'warning',
+        title: 'Over Budget Alert',
+        message: `You're $${(totalSpent - budget.monthly).toFixed(2)} over your monthly budget of $${budget.monthly}`,
+        action: 'Consider reducing discretionary spending this month'
+      });
+    }
+
+    // Category-specific insights
+    Object.entries(categoryTotals).forEach(([category, amount]) => {
+      const budgetLimit = budget.categories[category];
+      if (amount > budgetLimit) {
+        insights.push({
+          type: 'warning',
+          title: `High ${category.charAt(0).toUpperCase() + category.slice(1)} Spending`,
+          message: `$${amount.toFixed(2)} spent vs $${budgetLimit} budgeted`,
+          action: `Try to reduce ${category} expenses by $${(amount - budgetLimit).toFixed(2)}`
+        });
+      }
+    });
+
+    // Spending pattern insights
+    const highestCategory = Object.entries(categoryTotals).reduce((a, b) => a[1] > b[1] ? a : b, ['', 0]);
+    if (highestCategory[1] > totalSpent * 0.4) {
+      insights.push({
+        type: 'info',
+        title: 'Spending Concentration',
+        message: `${((highestCategory[1] / totalSpent) * 100).toFixed(1)}% of your spending is on ${highestCategory[0]}`,
+        action: 'Consider diversifying your expenses or finding ways to optimize this category'
+      });
+    }
+
+    // Positive insights
+    if (totalSpent < budget.monthly * 0.8) {
+      insights.push({
+        type: 'success',
+        title: 'Great Budgeting!',
+        message: `You're ${((1 - totalSpent / budget.monthly) * 100).toFixed(1)}% under budget`,
+        action: 'Consider saving the extra money or increasing your emergency fund'
+      });
+    }
+
+    return insights;
+  };
+
+  // Chart data preparation
+  const pieData = Object.entries(getCategoryTotals()).map(([category, amount]) => ({
+    name: category.charAt(0).toUpperCase() + category.slice(1),
+    value: amount,
+    color: {
+      food: '#FF6B6B',
+      transport: '#4ECDC4',
+      entertainment: '#45B7D1',
+      shopping: '#96CEB4',
+      utilities: '#FECA57',
+      healthcare: '#FF9FF3',
+      other: '#DDA0DD'
+    }[category]
+  }));
+
+  const barData = Object.entries(getCategoryTotals()).map(([category, spent]) => ({
+    category: category.charAt(0).toUpperCase() + category.slice(1),
+    spent,
+    budget: budget.categories[category],
+    remaining: Math.max(0, budget.categories[category] - spent)
+  }));
+
+  const recentExpenses = expenses.slice(-5).reverse();
+  const totalSpent = expenses.reduce((sum, expense) => sum + expense.amount, 0);
+  const insights = getFinancialInsights();
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 p-4">
+      <div className="max-w-7xl mx-auto">
+        {/* Header */}
+        <div className="bg-white rounded-2xl shadow-xl p-6 mb-6 border border-indigo-100">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <div className="p-2 bg-gradient-to-r from-indigo-500 to-purple-600 rounded-lg">
+                <Wallet className="h-8 w-8 text-white" />
+              </div>
+              <div>
+                <h1 className="text-3xl font-bold bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
+                  Smart Expense Tracker
+                </h1>
+                <p className="text-gray-600">AI-powered financial insights and expense management</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-sm text-gray-500">Total Spent This Month</p>
+              <p className="text-3xl font-bold text-indigo-600">${totalSpent.toFixed(2)}</p>
+              <p className="text-sm text-gray-500">Budget: ${budget.monthly}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Navigation Tabs */}
+        <div className="bg-white rounded-xl shadow-lg mb-6 border border-indigo-100">
+          <div className="flex space-x-1 p-1">
+            {[
+              { id: 'overview', label: 'Overview', icon: PieChart },
+              { id: 'add', label: 'Add Expense', icon: PlusCircle },
+              { id: 'insights', label: 'AI Insights', icon: Lightbulb },
+              { id: 'analytics', label: 'Analytics', icon: BarChart3 }
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id)}
+                className={`flex items-center space-x-2 px-6 py-3 rounded-lg font-medium transition-all ${
+                  activeTab === tab.id
+                    ? 'bg-gradient-to-r from-indigo-500 to-purple-600 text-white shadow-lg'
+                    : 'text-gray-600 hover:bg-gray-50'
+                }`}
+              >
+                <tab.icon className="h-5 w-5" />
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Overview Tab */}
+        {activeTab === 'overview' && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            {/* Spending Breakdown */}
+            <div className="lg:col-span-2 bg-white rounded-xl shadow-lg p-6 border border-indigo-100">
+              <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                <PieChart className="h-6 w-6 mr-2 text-indigo-600" />
+                Spending Breakdown
+              </h2>
+              <div className="h-80">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={pieData}
+                      cx="50%"
+                      cy="50%"
+                      outerRadius={100}
+                      dataKey="value"
+                      label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    >
+                      {pieData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip formatter={(value) => `$${value.toFixed(2)}`} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Recent Expenses */}
+            <div className="bg-white rounded-xl shadow-lg p-6 border border-indigo-100">
+              <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                <Calendar className="h-6 w-6 mr-2 text-indigo-600" />
+                Recent Expenses
+              </h2>
+              <div className="space-y-3">
+                {recentExpenses.map((expense) => (
+                  <div key={expense.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div>
+                      <p className="font-medium text-gray-800">{expense.description}</p>
+                      <p className="text-sm text-gray-500">{expense.date} • {expense.category}</p>
+                    </div>
+                    <p className="font-bold text-red-600">${expense.amount.toFixed(2)}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Add Expense Tab */}
+        {activeTab === 'add' && (
+          <div className="bg-white rounded-xl shadow-lg p-8 border border-indigo-100 max-w-md mx-auto">
+            <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+              <PlusCircle className="h-7 w-7 mr-3 text-indigo-600" />
+              Add New Expense
+            </h2>
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Amount</label>
+                <div className="relative">
+                  <DollarSign className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                  <input
+                    type="number"
+                    value={newExpense.amount}
+                    onChange={(e) => setNewExpense({...newExpense, amount: e.target.value})}
+                    className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                    placeholder="0.00"
+                  />
+                </div>
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
+                <input
+                  type="text"
+                  value={newExpense.description}
+                  onChange={(e) => setNewExpense({...newExpense, description: e.target.value})}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                  placeholder="What did you spend on?"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Date</label>
+                <input
+                  type="date"
+                  value={newExpense.date}
+                  onChange={(e) => setNewExpense({...newExpense, date: e.target.value})}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                />
+              </div>
+              
+              <button
+                onClick={addExpense}
+                className="w-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white py-3 px-6 rounded-lg font-medium hover:from-indigo-600 hover:to-purple-700 transition-all shadow-lg"
+              >
+                Add Expense
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* AI Insights Tab */}
+        {activeTab === 'insights' && (
+          <div className="space-y-6">
+            <div className="bg-white rounded-xl shadow-lg p-6 border border-indigo-100">
+              <h2 className="text-2xl font-bold text-gray-800 mb-6 flex items-center">
+                <Lightbulb className="h-7 w-7 mr-3 text-indigo-600" />
+                AI Financial Insights
+              </h2>
+              
+              <div className="grid gap-4">
+                {insights.map((insight, index) => (
+                  <div key={index} className={`p-4 rounded-lg border-l-4 ${
+                    insight.type === 'warning' ? 'bg-red-50 border-red-400' :
+                    insight.type === 'success' ? 'bg-green-50 border-green-400' :
+                    'bg-blue-50 border-blue-400'
+                  }`}>
+                    <div className="flex items-start">
+                      {insight.type === 'warning' ? (
+                        <AlertTriangle className="h-6 w-6 text-red-500 mt-1 mr-3" />
+                      ) : insight.type === 'success' ? (
+                        <TrendingUp className="h-6 w-6 text-green-500 mt-1 mr-3" />
+                      ) : (
+                        <TrendingDown className="h-6 w-6 text-blue-500 mt-1 mr-3" />
+                      )}
+                      <div>
+                        <h3 className="font-bold text-gray-800">{insight.title}</h3>
+                        <p className="text-gray-600 mt-1">{insight.message}</p>
+                        <p className="text-sm font-medium mt-2 text-gray-700">💡 {insight.action}</p>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Analytics Tab */}
+        {activeTab === 'analytics' && (
+          <div className="space-y-6">
+            {/* Budget vs Spending */}
+            <div className="bg-white rounded-xl shadow-lg p-6 border border-indigo-100">
+              <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                <Target className="h-6 w-6 mr-2 text-indigo-600" />
+                Budget vs Actual Spending
+              </h2>
+              <div className="h-80">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={barData}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="category" />
+                    <YAxis />
+                    <Tooltip />
+                    <Bar dataKey="budget" fill="#E5E7EB" name="Budget" />
+                    <Bar dataKey="spent" fill="#6366F1" name="Spent" />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Spending Trend */}
+            <div className="bg-white rounded-xl shadow-lg p-6 border border-indigo-100">
+              <h2 className="text-xl font-bold text-gray-800 mb-4 flex items-center">
+                <TrendingUp className="h-6 w-6 mr-2 text-indigo-600" />
+                Monthly Spending Trend
+              </h2>
+              <div className="h-80">
+                <ResponsiveContainer width="100%" height="100%">
+                  <LineChart data={getMonthlyTrend()}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis dataKey="month" />
+                    <YAxis />
+                    <Tooltip formatter={(value) => `$${value.toFixed(2)}`} />
+                    <Line type="monotone" dataKey="amount" stroke="#6366F1" strokeWidth={3} dot={{ fill: '#6366F1' }} />
+                  </LineChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default ExpenseTracker;
